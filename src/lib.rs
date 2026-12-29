@@ -22,7 +22,8 @@
     clippy::redundant_closure,
     clippy::needless_borrow,
     clippy::needless_borrows_for_generic_args,
-    clippy::field_reassign_with_default
+    clippy::field_reassign_with_default,
+    clippy::while_let_on_iterator
 )]
 
 macro_rules! voltaic {
