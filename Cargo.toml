@@ -23,7 +23,7 @@ build = "build.rs"
 id_effect = "=0.15.0"
 id_effect_cli = "=0.15.0"
 # The store database, read-only, and the generation-link parser.
-nix-store-core = { package = "id_vstore", version = "=0.3.1" }
+nix-store-core = { package = "id_vstore", version = "=0.3.2" }
 # The connection type nix-store-core's db opens; the same version.
 rusqlite = { version = "0.41", features = ["bundled"] }
 # vdeploy's status.json and plan.json.
@@ -34,8 +34,8 @@ libc = "0.2"
 # Voltaic as a library: build.rs compiles src/*.vlt into OUT_DIR. Pinned
 # exactly.
 [build-dependencies]
-voltaic-driver = "=3.1.0"
-voltaic-diag = "=3.1.0"
+voltaic-driver = "=3.2.0"
+voltaic-diag = "=3.2.0"
 
 [lib]
 name = "vexporter"
