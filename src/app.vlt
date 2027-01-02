@@ -12,7 +12,8 @@ import std::io::Write
 import std::path::Path
 import std::time::{Duration, Instant, SystemTime, UNIX_EPOCH}
 
-import id_effect::{Effect, HNil, Never, Schedule, effect, fail, succeed, suspend}
+import id_effect::{Effect, HNil, Never, Schedule, from_result, succeed, suspend}
+import id_effect_cli::Invocation
 
 import crate::render::metrics
 import crate::sources::{Paths, read_all}
@@ -132,57 +133,41 @@ ran o =
   file     = (Path::new $ &o.textfile_dir).join FILE
   (write_atomic (&file) $ &text).map_err (\e -> "writing {file.display ()}: {e}")
 
-said : Result () String -> Effect () Never HNil
-said r =
-  | r is Err e = eprintln! \-> "vexporter: {e}"
+-- One run as an effect; its failure is typed.
+run : Options -> Effect () String HNil
+run o = suspend $ move \-> from_result $ ran o
+
+said : String -> Effect () Never HNil
+said e =
+  eprintln! \-> "vexporter: {e}"
   succeed (())
 
-tick : Options -> Effect () Never HNil
-tick o = suspend $ move \-> said $ ran o
-
--- The daemon: a run now, then one every `interval` seconds.
+-- The daemon: a run now, then one every `interval` seconds; a failed run is
+-- reported and the loop goes on.
 pub daemon : Options -> Effect () Never HNil
 daemon o =
   eprintln! \-> "vexporter: writing {o.textfile_dir}/{FILE} every {o.interval}s"
   every = Schedule::spaced $ Duration::from_secs o.interval
-  (Effect::repeat (move \-> tick $ o.clone ()) every).map (\_ -> ())
-
-done_or : Result () String -> Effect () String HNil
-done_or r =
-  | r is Ok _  = succeed (())
-  | r is Err e = fail e
+  (Effect::repeat_catching (move \-> run $ o.clone ()) every said).map (\_ -> ())
 
 -- `--once`: one run; its failure is the exit code.
-once : Options -> Effect () String HNil
-once o = suspend $ move \-> done_or $ ran o
-
 program : Options -> Effect () String HNil
 program o =
-  | o.once = once o
+  | o.once = run o
   | _      = (daemon o).widen ()
 
--- On a fiber of the runtime's executor (as vdeploy's app.vlt).
-supervised : Effect () String HNil -> Effect () String HNil
-supervised eff = effect!
-  let child = ~eff.fork();
-  ~child.join::<HNil>()
+-- What the parsed command line asks for.
+invocation : Options -> Invocation Options
+invocation o =
+  | o.help = Invocation::Help
+  | _      = Invocation::Run o
 
--- What the parsed command line does.
-chosen : Options -> std::process::ExitCode
-chosen o =
-  | o.help =
-    println! \-> "{USAGE}"
-    std::process::ExitCode::SUCCESS
-  | _      = id_effect_cli::run_main (supervised $ program o) HNil (id_effect_cli::RunMainConfig::default ())
+parsed : &[String] -> Result (Invocation Options) String
+parsed args = (parse_args args).map invocation
 
+-- Help, a usage error (exit 2), or the program on the runtime's executor.
 pub main_code : std::process::ExitCode
-main_code =
-  args   = ((std::env::args ()).skip 1).collect () : Vec String
-  parsed = parse_args $ &args
-  | parsed is Err why =
-    eprintln! \-> "{why}\n{USAGE}"
-    std::process::ExitCode::from 64
-  | parsed is Ok o    = chosen o
+main_code = id_effect_cli::main_code parsed program USAGE
 
 @cfg test
 args : &[&str] -> Vec String
