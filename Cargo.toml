@@ -1,6 +1,6 @@
 [package]
 name = "id_vexporter"
-version = "0.1.1"
+version = "0.1.2"
 edition = "2024"
 authors = ["Industrial <tom.wieland@gmail.com>"]
 description = "The Nix and fleet metrics no other tool owns, as a node_exporter textfile: the store, the system generations, the deploy lag (GH-248)"
